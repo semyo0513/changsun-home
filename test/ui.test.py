@@ -62,6 +62,19 @@ async def main():
             state['fail'] = False; await go.click(); await g.wait_for_timeout(1100); ok('지도안 표시', '교사 말' in await g.inner_text('.plan') and '학생 활동' in await g.inner_text('.plan') and await g.evaluate('window.pwn===undefined'))
             ok('지도안 화면 넘침 없음', await g.evaluate('document.documentElement.scrollWidth<=innerWidth')); await g.goto(B + '#/apps'); await g.wait_for_timeout(200); await g.goto(B + '#/lesson'); await g.wait_for_timeout(300)
             ok('탭을 옮겨도 남아 있음', await g.locator('.plan').count() == 1 and await g.input_value('#l-grade') == '2'); await g.click('.plan .dot a'); await g.wait_for_timeout(900); ok('추천 도구에서 마켓맵으로', (await title(g)).lower() == 'zep'); ok('지도안 오류 없음 ' + str(g.errs), not g.errs)
+        async def slow():
+            n = []
+            async def route(r):
+                b = json.loads(r.request.post_data or '{}')
+                if b.get('action') != 'lesson': return await r.abort()
+                n.append(b); 
+                if not b.get('backup'): return await asyncio.sleep(9)
+                await r.fulfill(json={'ok': True, 'minutes': 45, 'input': {'achievement': 'a', 'subject': '정보', 'level': '중학교', 'grade': 1, 'tools': '엔트리'}, 'plan': {'title': '두 번째 답', 'goal': 'g', 'flow': [], 'toolUse': [], 'cautions': [], 'alternatives': []}})
+            c = await b.new_context(); g = await c.new_page(); await g.route('**/script.google.com/**', route)
+            async def fast(r): x = await r.fetch(); await r.fulfill(response=x, body=(await x.text()).replace('LESSON_BACKUP_MS: 45000', 'LESSON_BACKUP_MS: 700'))
+            await g.route('**/js/config.js', fast); await g.goto(B + '#/lesson?tool=a'); await g.wait_for_timeout(1200)
+            await g.fill('#l-goal', '자료를 분석하여 표현할 수 있다.'); await g.select_option('#l-subject', '정보'); await g.select_option('#l-level', '중학교'); await g.select_option('#l-grade', '1'); await g.click('.l-form [type=submit]'); await g.wait_for_timeout(2500)
+            ok('늦으면 두 번째 요청의 답을 씀', len(n) == 2 and await g.locator('.plan h2').count() == 1)
         async def offline():
             g = await page('#/market', lambda r: r.abort()); ok('시트가 끊겨도 저장본으로 동작', len(await title(g)) > 0 and '저장된 목록' in await g.inner_text('#status'))
         async def calm():
@@ -72,5 +85,5 @@ async def main():
                 for r in ['#/', '#/market', '#/lesson', '#/apps', '#/library']:
                     await g.goto(B + r); await g.wait_for_timeout(500); o.append(await g.evaluate('document.documentElement.scrollWidth-innerWidth'))
                 ok(f'{w}px 가로 넘침 없음 {o}', max(o) <= 0)
-        await asyncio.gather(lesson(), controls(), hostile(), offline(), calm(), sizes()); await b.close()
+        await asyncio.gather(lesson(), slow(), controls(), hostile(), offline(), calm(), sizes()); await b.close()
 asyncio.run(main()); print('실패:', bad or '없음'); sys.exit(bool(bad))

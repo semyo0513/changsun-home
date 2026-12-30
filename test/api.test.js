@@ -58,6 +58,7 @@ ok('붐비면 다시 시도', L1.ok && calls.length === 2); ok('목록에 있는
 ok('키는 헤더로만', calls[0].o.headers['x-goog-api-key'] === 'SECRET' && !calls[0].u.includes('SECRET') && !JSON.stringify(L1).includes('SECRET'));
 ok('같은 요청은 캐시', post(ask).ok && calls.length === 2); replies = [good]; ok('다시 만들기는 새로 호출', post({ ...ask, fresh: true }).ok && calls.length === 3);
 replies = [[503, ''], [503, ''], good]; L1 = post({ ...ask, grade: 1 }); ok('대체 모델', L1.ok && L1.model === 'gemini-3.8-flash');
+replies = [good]; ok('늦을 때는 안정 모델부터', post({ ...ask, fresh: true, backup: true }).model === 'gemini-3.8-flash');
 replies = [[503, ''], [429, ''], [503, '']]; ok('모두 실패하면 실패로 답함', !post({ ...ask, grade: 3 }).ok);
 replies = [[403, 'SECRET detail']]; L1 = post({ ...ask, grade: 3 }); ok('권한 오류는 바로 중단, 내부 정보 숨김', !L1.ok && !/SECRET/.test(L1.error));
 props.LESSON_DAILY_LIMIT = '5'; props.LESSON_COUNT = props.LESSON_COUNT.replace(/\|.*/, '|5'); ok('하루 한도', /오늘/.test(post({ ...ask, grade: 3 }).error));

@@ -28,7 +28,7 @@ function lessonCreate_(req) {
   if (!lessonTake_()) return { ok: false, error: '오늘 만들 수 있는 지도안 수를 모두 썼습니다. 내일 다시 이용하세요.' };
 
   const tools = homeLoad_().tools;
-  const result = lessonAsk_(key, lessonPrompt_(input, tools));
+  const result = lessonAsk_(key, lessonPrompt_(input, tools), req.backup === true);
   if (!result.ok) return result;
   const names = {};
   tools.forEach(function (t) { names[t.name] = true; });
@@ -98,7 +98,9 @@ function lessonSchema_() {
   return { type: 'OBJECT', properties: props, required: Object.keys(props) };
 }
 
-function lessonAsk_(key, prompt) {
+function lessonAsk_(key, prompt, backup) {
+  // 화면이 오래 기다리다 다시 부를 때(backup)는 안정 모델부터 쓴다
+  const models = backup ? LESSON.MODELS.slice().reverse() : LESSON.MODELS;
   const options = {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key },
     payload: JSON.stringify({
@@ -107,20 +109,20 @@ function lessonAsk_(key, prompt) {
     })
   };
   let error = 'AI가 응답하지 않습니다. 잠시 뒤 다시 시도하세요.';
-  for (let i = 0; i < LESSON.MODELS.length; i++) {
+  for (let i = 0; i < models.length; i++) {
     if (i) Utilities.sleep(1500);
     let code = 0, body = '';
     try {
-      const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + LESSON.MODELS[i] + ':generateContent', options);
+      const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + models[i] + ':generateContent', options);
       code = res.getResponseCode(); body = res.getContentText();
-    } catch (err) { console.warn('AI 연결 실패', LESSON.MODELS[i]); continue; }
+    } catch (err) { console.warn('AI 연결 실패', models[i]); continue; }
     if (code === 200) {
       const plan = lessonParse_(body);
-      if (plan) return { ok: true, plan: plan, model: LESSON.MODELS[i] };
+      if (plan) return { ok: true, plan: plan, model: models[i] };
       error = 'AI가 지도안을 끝까지 쓰지 못했습니다. 다시 시도하세요.';
       continue;
     }
-    console.warn('AI 오류', LESSON.MODELS[i], code, body.slice(0, 300));
+    console.warn('AI 오류', models[i], code, body.slice(0, 300));
     if (code === 400 || code === 401 || code === 403) return { ok: false, error: 'AI 설정에 문제가 있습니다. 관리자에게 알려 주세요.' };
     error = code === 429 ? 'AI 사용량이 한도에 닿았습니다. 잠시 뒤 다시 시도하세요.' : '지금 AI 이용자가 많습니다. 잠시 뒤 다시 시도하세요.';
   }

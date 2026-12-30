@@ -60,10 +60,8 @@ export function lesson(main, data, params) {
     clock = setInterval(() => { sec.textContent = ` ${Math.round((Date.now() - start) / 1000)}초`; }, 1000);
     out.classList.add('waiting');
     try {
-      const body = JSON.stringify({ action: 'lesson', achievement: achievement.value, subject: subject.value, level: level.value, grade: Number(grade.value), tools: kept.tools.join(', '), fresh });
-      const res = await fetch(CONFIG.GAS_URL, { method: 'POST', body, signal: AbortSignal.any([off.signal, AbortSignal.timeout(CONFIG.LESSON_TIMEOUT_MS)]) });
-      const r = await res.json();
-      if (!r.ok) throw Object.assign(new Error(r.error), { plain: true });
+      const ask = { action: 'lesson', achievement: achievement.value, subject: subject.value, level: level.value, grade: Number(grade.value), tools: kept.tools.join(', '), fresh };
+      const r = await firstAnswer(ask, off.signal);
       kept.result = r; show(); note.textContent = '다 만들었습니다.';
       out.querySelector('h2').focus({ preventScroll: true });
       if (innerWidth < 1000) out.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' });
@@ -93,6 +91,31 @@ export function lesson(main, data, params) {
       h('div', { class: 'plan-do' }, h('button', { type: 'button', class: 'btn', onclick: () => print() }, '인쇄·PDF 저장'), copy, h('button', { type: 'button', class: 'btn light', onclick: () => make(true) }, '다시 만들기'))));
   }
   return { get busy() { return true; }, destroy() { off.abort(); clearInterval(clock); } };
+}
+
+async function send(ask, signal) {
+  const res = await fetch(CONFIG.GAS_URL, { method: 'POST', body: JSON.stringify(ask), signal });
+  const r = await res.json();
+  if (!r.ok) throw Object.assign(new Error(r.error), { plain: true });
+  return r;
+}
+
+/** 첫 요청이 늦어지면 두 번째 요청을 함께 보내고, 먼저 성공한 답을 쓴다. */
+async function firstAnswer(ask, leave) {
+  const done = new AbortController();
+  const signal = AbortSignal.any([leave, done.signal, AbortSignal.timeout(CONFIG.LESSON_TIMEOUT_MS)]);
+  let timer;
+  const one = send(ask, signal);
+  const settled = one.then(() => true, () => true);
+  const two = new Promise((ok, no) => {
+    timer = setTimeout(() => send({ ...ask, fresh: true, backup: true }, signal).then(ok, no), CONFIG.LESSON_BACKUP_MS);
+    // 첫 요청이 그 전에 끝나면(성공이든 실패든) 두 번째는 보내지 않는다
+    settled.then(() => { if (Date.now() - start < CONFIG.LESSON_BACKUP_MS) { clearTimeout(timer); no(new Error('unused')); } });
+  });
+  const start = Date.now();
+  try { return await Promise.any([one, two]); }
+  catch (e) { throw e.errors ? e.errors[0] : e; }
+  finally { clearTimeout(timer); done.abort(); }
 }
 
 function plain({ plan: p, input: i, minutes }) {
