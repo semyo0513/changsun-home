@@ -5,6 +5,7 @@ export const CONFIG = {
   SNAPSHOT: 'data/snapshot.json',   // 시트 응답을 기다리는 동안 보여 줄 저장본
   STORE_KEY: 'changsun-home-v1',
   TIMEOUT_MS: 20000,
+  LESSON_TIMEOUT_MS: 150000,        // 지도안은 붐빌 때 1분 넘게 걸린다
   AUTOPLAY_MS: 2600,
   // 무대 색. 모두 검은 글자가 잘 읽히는 밝기다.
   COLORS: ['#FFCF33', '#5CC8F2', '#FF8FB8', '#A6D62B', '#FF9C45', '#B9A5FF', '#4FD3A8', '#FF8671', '#8FB8FF', '#E6B8F0']

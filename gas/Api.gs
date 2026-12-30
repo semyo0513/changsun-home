@@ -6,6 +6,7 @@
  *
  *   GET  ?action=ping   연결 확인
  *   GET  ?action=all    도구·웹앱·자료실 전체
+ *   POST {"action":"lesson", ...}   AI 지도안 (Lesson.gs)
  *   POST {"action":"log","kind":"tool","target":"캔바"}   하루 단위 횟수 누적
  */
 const HOME = {
@@ -15,7 +16,7 @@ const HOME = {
   CACHE_CHUNK: 90000,        // CacheService 는 키 하나에 100KB 까지
   LOG_SCAN_ROWS: 1000,       // 오늘 기록을 찾을 때 뒤에서부터 읽을 행 수
   LOG_HEADERS: ['날짜', '구분', '대상', '횟수'],
-  PAGES: ['home', 'market', 'apps', 'library'],
+  PAGES: ['home', 'market', 'lesson', 'apps', 'library'],
   TABS: {
     tools: { name: '에듀테크 목록', required: '도구명', open: false,
       cols: { category: '분류', name: '도구명', desc: '설명', example: '사용 예시', how: '사용 방법',
@@ -31,7 +32,7 @@ const HOME = {
 function homeApiGet_(e) {
   try {
     const action = String((e && e.parameter && e.parameter.action) || '');
-    if (action === 'ping') return homeJson_({ ok: true, app: 'changsun-home', version: 1 });
+    if (action === 'ping') return homeJson_({ ok: true, app: 'changsun-home', version: 2, hub: hubCount_() });
     if (action === 'all') return homeJson_({ ok: true, data: homeLoad_() });
     return homeJson_({ ok: false, error: '알 수 없는 요청입니다.' });
   } catch (err) {
@@ -43,10 +44,11 @@ function homeApiGet_(e) {
 function doPost(e) {
   try {
     const raw = (e && e.postData && e.postData.contents) || '';
-    if (raw.length > 1000) return homeJson_({ ok: false, error: '요청이 너무 깁니다.' });
+    if (raw.length > 5000) return homeJson_({ ok: false, error: '요청이 너무 깁니다.' });
     const req = JSON.parse(raw);
-    if (!req || req.action !== 'log') return homeJson_({ ok: false, error: '알 수 없는 요청입니다.' });
-    return homeJson_(homeLog_(req));
+    if (req && req.action === 'log') return homeJson_(homeLog_(req));
+    if (req && req.action === 'lesson') return homeJson_(lessonCreate_(req));   // Lesson.gs
+    return homeJson_({ ok: false, error: '알 수 없는 요청입니다.' });
   } catch (err) {
     console.error('doPost', err);
     return homeJson_({ ok: false, error: '요청을 처리하지 못했습니다.' });
@@ -57,6 +59,7 @@ function doPost(e) {
 function homeLoad_() {
   const cached = homeCacheGet_();
   if (cached) return cached;
+  hubSync_();                              // GitHub.gs: 새로 배포한 웹앱을 목록에 넣는다
   const ss = SpreadsheetApp.openById(HOME.SHEET_ID);
   const data = {};
   Object.keys(HOME.TABS).forEach(function (key) { data[key] = homeReadTab_(ss, HOME.TABS[key]); });

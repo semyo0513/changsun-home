@@ -96,7 +96,8 @@ export function market(main, data, params) {
       h('div', { class: 'back-body', tabindex: '0' }, h('p', { class: 'lead' }, t.desc),
         h('dl', {}, ...[part('수업에서 이렇게', t.example), part('사용 방법', t.how), part('적용 교과', t.subjects), part('강점', t.pros), part('유의사항', t.cons),
           t.ref && !(ref && ref === url) && [h('dt', {}, '참고'), h('dd', {}, ref ? h('a', { href: ref, target: '_blank', rel: 'noopener noreferrer' }, t.ref) : t.ref)]].flat().filter(Boolean))),
-      h('footer', {}, url ? h('a', { class: 'btn', href: url, target: '_blank', rel: 'noopener noreferrer' }, '사이트 열기') : h('p', {}, '등록된 주소가 없습니다.')));
+      h('footer', {}, url ? h('a', { class: 'btn', href: url, target: '_blank', rel: 'noopener noreferrer' }, '사이트 열기') : h('p', {}, '등록된 주소가 없습니다.'),
+        h('a', { class: 'btn light', href: `#/lesson?tool=${encodeURIComponent(t.name)}` }, '이 도구로 지도안 만들기')));
     back.hidden = false;
     stage.classList.add('is-open');
     shut.focus({ preventScroll: true });

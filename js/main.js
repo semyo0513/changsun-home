@@ -3,6 +3,7 @@ import { loadFirst, refresh, log } from './data.js';
 import { cover, colorOf } from './cover.js';
 import { Flow } from './flow.js';
 import { market } from './market.js';
+import { lesson } from './lesson.js';
 
 const main = document.getElementById('main');
 const status = document.getElementById('status');
@@ -71,7 +72,7 @@ function library() {
   fill('');
 }
 
-const ROUTES = { '': ['창순기획', home, 'home'], market: ['에듀테크 마켓맵, 창순기획', () => market(main, data, params()), 'market'], apps: ['웹앱, 창순기획', apps, 'apps'], library: ['자료실, 창순기획', library, 'library'] };
+const ROUTES = { '': ['창순기획', home, 'home'], market: ['에듀테크 마켓맵, 창순기획', () => market(main, data, params()), 'market'], lesson: ['AI 지도안, 창순기획', () => lesson(main, data, params()), 'lesson'], apps: ['웹앱, 창순기획', apps, 'apps'], library: ['자료실, 창순기획', library, 'library'] };
 const params = () => new URLSearchParams(location.hash.split('?')[1] || '');
 
 function route(moved) {
